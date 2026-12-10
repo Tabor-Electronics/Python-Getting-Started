@@ -1,0 +1,6 @@
+# Not a package: just settings for the tools used on these examples.
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

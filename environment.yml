@@ -1,0 +1,12 @@
+# conda env create -f environment.yml
+name: proteus-examples
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - matplotlib
+  - pytest
+  - pip
+  - pip:
+      - "proteus-driver[lan] @ git+https://github.com/Tabor-Electronics/proteus-driver"
