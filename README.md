@@ -1,11 +1,12 @@
 # Python-Getting-Started
 
-Short, readable Python examples for the Tabor **Proteus** AWG / AWT, written on
-[proteus-driver](https://github.com/Tabor-Electronics/proteus-driver)
-([documentation](https://tabor-electronics.github.io/proteus-driver/)).
+Short, readable Python examples for the Tabor **Proteus** AWG / AWT. Each one sends the
+SCPI commands itself, in order and as documented in the Proteus manual, so you can follow
+the script and the manual side by side.
 
-Every example runs on the driver's **simulator** first, so you can try it without an
-instrument, then on a real Proteus by adding `--address`.
+[proteus-driver](https://github.com/Tabor-Electronics/proteus-driver) only opens the
+connection and moves the bytes, so the same script runs on the driver's **simulator** (no
+instrument needed), over LAN, or on a PXIe module, by changing `--address`.
 
 ## Examples
 
@@ -44,19 +45,55 @@ python examples\awt_direct.py                          # the same pulses, direct
 `awt_iq.py` and `awt_direct.py` play on **TX 1** and capture on **RX 1**: cable them together, with an
 attenuator. The simulator models that cable.
 
-## What the driver does for you
+## Running on an instrument
 
-These examples started as scripts that sent every SCPI command by hand. With the driver:
+1. **Cable it.** Connect **TX 1 to RX 1** through an attenuator (20 dB is a safe start). Both
+   examples use those ports; `--tx` and `--rx` pick others, such as `--tx 3 --rx 2`.
+2. **Free the instrument.** Close Proteus Studio and Wave Design Studio: only one program
+   should talk to the instrument at a time.
+3. **Find its IP address** on the instrument's screen, or with **Find on LAN** in Proteus
+   Studio (then close Studio again).
+4. **Run**, in an Anaconda Prompt:
 
-- **No hand-built DAC codes.** Waveforms are numbers from −1 to +1 (complex for IQ); the
-  driver converts them to the format the model needs.
-- **The proven command sequences.** Uploads, the IQ path, task tables and captures use the
-  sequences confirmed on hardware.
-- **Errors name the command.** Every command is checked, so a failure says which one the
-  instrument refused, instead of a silent bad output.
-- **Rate rules are checked.** An IQ rate above 2.5 GS/s or a DAC clock above 9 GS/s is refused
-  with a hint, before anything is sent.
-- **The same code for LAN, PXIe and the simulator.** Only the connect line changes.
+   ```
+   conda activate proteus-examples
+   cd %USERPROFILE%\PycharmProjects\Python-Getting-Started
+   python examples\awt_iq.py --address 192.168.1.50
+   python examples\awt_direct.py --address 192.168.1.50
+   ```
+
+   Each prints its setup, captures once and opens a plot. Close the plot and the output is
+   switched off.
+
+**Things to try:**
+
+- `--trigger task`: every capture starts at the pulse, so the first pulse sits at t = 0 on
+  every run. The trigger comes from the task table, inside the instrument.
+- `--cf 2.4e9` (awt_iq.py): another carrier frequency.
+- `--help`: every option.
+
+**PXIe** instead of LAN: `--address dll:12` (your slot number). This needs Tabor's Proteus
+driver installed and the driver's `dll` extra: `pip install "proteus-driver[dll] @
+git+https://github.com/Tabor-Electronics/proteus-driver"`.
+
+**If the plot is flat:** check the cable and the attenuator, try `--trigger free`, and make sure
+no other program is connected to the instrument.
+
+## How the examples are written
+
+- **Every SCPI command is in the script**, in the order it is sent. The comments say what each
+  group does, and the command names match the Proteus manual.
+- **Every command is checked.** A small `scpi()` helper sends the command and reads
+  `:SYST:ERR?` straight after, so a refusal names the command that caused it.
+- **The rules are checked first**, before anything is sent: rates, segment lengths (×64 in
+  direct mode, ×32 IQ pairs in IQ mode) and capture lengths (×96).
+- **DAC and ADC data are built and unpacked in the script:** unsigned 16-bit DAC codes
+  (mid-scale = 0 V), I and Q interleaved for IQ, 12-bit ADC codes (mid-scale 2048), and
+  offset-binary DDC words (mid-scale 16384).
+- **What was learned on hardware is in the comments.** For example, direct mode needs
+  `:SOUR:INT NONE` as well as `:SOUR:MODE DIR`, and channels are selected with `:INST:CHAN`.
+- **The driver is only the connection:** `Proteus.connect()` for the simulator, LAN or PXIe;
+  `write` / `query` for commands; and the binary block transfer for waveforms and captures.
 
 ## Tests
 

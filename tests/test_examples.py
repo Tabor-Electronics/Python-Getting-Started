@@ -44,8 +44,32 @@ def test_awt_iq_plot_runs(monkeypatch, capsys):
 
 
 def test_awt_iq_refuses_an_illegal_pulse_length(monkeypatch, capsys):
-    with pytest.raises(ValueError, match="multiple of 32"):
+    with pytest.raises(SystemExit):
         run(monkeypatch, capsys, "awt_iq", "--no-plot", "--on", "100")
+
+
+def test_awt_iq_refuses_a_dac_clock_above_9gs(monkeypatch, capsys):
+    with pytest.raises(SystemExit):
+        run(monkeypatch, capsys, "awt_iq", "--no-plot", "--iq-rate", "1.25e9")
+
+
+def test_awt_iq_sends_the_documented_commands(monkeypatch, capsys):
+    """The script's own SCPI, in order: the DUC setup and the task table."""
+    import awt_iq
+    sent = []
+    real = awt_iq.connect
+
+    def spy(address):
+        p = real(address)
+        orig = p.write
+        p.write = lambda cmd: (sent.append(cmd), orig(cmd))[1]
+        return p
+    monkeypatch.setattr(awt_iq, "connect", spy)
+    run(monkeypatch, capsys, "awt_iq", "--no-plot")
+    i = sent.index(":SOUR:MODE DUC")
+    assert sent[i:i + 5] == [":SOUR:MODE DUC", ":SOUR:INT X8", ":SOUR:IQM ONE",
+                             ":FREQ:RAST 9000000000", ":SOUR:NCO:CFR1 1000000000"]
+    assert ":TASK:COMP:DTR ON" in sent and ":SOUR:FUNC:MODE TASK" in sent
 
 
 def measured(out):
@@ -68,7 +92,7 @@ def test_awt_direct_task_trigger_starts_on_the_pulse(monkeypatch, capsys):
 
 
 def test_awt_direct_refuses_a_dac_rate_above_9gs(monkeypatch, capsys):
-    with pytest.raises(ValueError):
+    with pytest.raises(SystemExit):
         run(monkeypatch, capsys, "awt_direct", "--no-plot", "--fs", "12e9")
 
 
@@ -76,3 +100,21 @@ def test_awt_direct_plot_runs(monkeypatch, capsys):
     import matplotlib.pyplot as plt
     monkeypatch.setattr(plt, "show", lambda *a, **k: None)
     assert "Connected to" in run(monkeypatch, capsys, "awt_direct", "--length", "9600")
+
+
+def test_awt_direct_switches_interpolation_off(monkeypatch, capsys):
+    import awt_direct
+    sent = []
+    real = awt_direct.connect
+
+    def spy(address):
+        p = real(address)
+        p.write(":INST:CHAN 1")
+        p.write(":SOUR:INT X8")                         # left over from IQ use
+        orig = p.write
+        p.write = lambda cmd: (sent.append(cmd), orig(cmd))[1]
+        return p
+    monkeypatch.setattr(awt_direct, "connect", spy)
+    out = run(monkeypatch, capsys, "awt_direct", "--no-plot")
+    assert sent.index(":SOUR:MODE DIR") < sent.index(":SOUR:INT NONE") < sent.index(":TRAC:DEF 1,2048")
+    assert "pulse 228 ns wide" in out
