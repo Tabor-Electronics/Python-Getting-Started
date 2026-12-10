@@ -19,17 +19,29 @@ More to come: pulse modulation, CW, Wi-Fi, FMCW, the S-band radar and dual-chann
 
 ## Install (Anaconda)
 
+In an Anaconda Prompt:
+
 ```
 cd %USERPROFILE%\PycharmProjects
 git clone https://github.com/Tabor-Electronics/Python-Getting-Started.git
 cd Python-Getting-Started
-conda env create -f environment.yml
+conda create -n proteus-examples python=3.12 numpy matplotlib pytest -y
 conda activate proteus-examples
+pip install "proteus-driver[lan] @ git+https://github.com/Tabor-Electronics/proteus-driver.git"
 ```
 
-The environment file installs proteus-driver straight from GitHub. If you already have a
-cloned proteus-driver (for example, to work on the driver), install that instead with
-`pip install -e ..\proteus-driver[lan]`.
+The last line installs the driver straight from GitHub. `[lan]` adds what it needs to talk to
+an instrument over the network; use `[lan,dll]` for PXIe as well.
+
+`conda env create -f environment.yml` does the same as the `conda create` and `pip install`
+lines in one step.
+
+If you already have proteus-driver cloned next to this folder (for example, to work on the
+driver), install that copy instead:
+
+```
+pip install -e "..\proteus-driver[lan]"
+```
 
 ## Run
 
@@ -73,8 +85,11 @@ attenuator. The simulator models that cable.
 - `--help`: every option.
 
 **PXIe** instead of LAN: `--address dll:12` (your slot number). This needs Tabor's Proteus
-driver installed and the driver's `dll` extra: `pip install "proteus-driver[dll] @
-git+https://github.com/Tabor-Electronics/proteus-driver"`.
+driver installed and the driver's `dll` extra:
+
+```
+pip install "proteus-driver[lan,dll] @ git+https://github.com/Tabor-Electronics/proteus-driver.git"
+```
 
 **If the plot is flat:** check the cable and the attenuator, try `--trigger free`, and make sure
 no other program is connected to the instrument.
